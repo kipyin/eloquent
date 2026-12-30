@@ -93,14 +93,17 @@ enum TTSDefaults {
     static let speed = 1.1
     static let minimumSpeed = 0.7
     static let maximumSpeed = 1.5
-    static let speedStep = 0.1
+    // Divide by this scale in clampSpeed. Multiplying by speedStep (0.1) drifts 0.7, 1.2, and 1.4.
+    static let speedStepsPerUnit = 10
+    static let speedStep = 1 / Double(speedStepsPerUnit)
 
     static let paragraphSplit = ParagraphSplitMode.default
     static let speedApply = SpeedApplyMode.default
 
     static func clampSpeed(_ value: Double) -> Double {
+        let scale = Double(speedStepsPerUnit)
         let clamped = min(max(value, minimumSpeed), maximumSpeed)
-        return (clamped / speedStep).rounded() * speedStep
+        return (clamped * scale).rounded() / scale
     }
 
     static func speedLabel(for speed: Double) -> String {
