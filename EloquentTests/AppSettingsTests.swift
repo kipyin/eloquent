@@ -128,6 +128,51 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertEqual(settings.speed, 0.7, accuracy: 0.0001)
     }
 
+    func testClampSpeedMatchesEveryTenthFromPointSevenToOnePointFive() {
+        XCTAssertEqual(TTSDefaults.speedStep, 0.1)
+        let expected = [0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5]
+        for (index, exact) in expected.enumerated() {
+            let step = Double(index + 7) / Double(TTSDefaults.speedStepsPerUnit)
+            XCTAssertEqual(step, exact)
+            XCTAssertEqual(TTSDefaults.clampSpeed(step), exact)
+            XCTAssertEqual(TTSDefaults.clampSpeed(exact), exact)
+        }
+    }
+
+    func testClampSpeedClampsBelowMinimumAndAboveMaximum() {
+        XCTAssertEqual(TTSDefaults.clampSpeed(0.69), 0.7)
+        XCTAssertEqual(TTSDefaults.clampSpeed(0), 0.7)
+        XCTAssertEqual(TTSDefaults.clampSpeed(1.51), 1.5)
+        XCTAssertEqual(TTSDefaults.clampSpeed(2), 1.5)
+    }
+
+    func testClampSpeedRoundsHalfAwayFromZero() {
+        XCTAssertEqual(TTSDefaults.clampSpeed(0.74), 0.7)
+        XCTAssertEqual(TTSDefaults.clampSpeed(0.75), 0.8)
+        XCTAssertEqual(TTSDefaults.clampSpeed(1.14), 1.1)
+        XCTAssertEqual(TTSDefaults.clampSpeed(1.15), 1.2)
+        XCTAssertEqual(TTSDefaults.clampSpeed(1.24), 1.2)
+        XCTAssertEqual(TTSDefaults.clampSpeed(1.25), 1.3)
+        XCTAssertEqual(TTSDefaults.clampSpeed(1.44), 1.4)
+        XCTAssertEqual(TTSDefaults.clampSpeed(1.45), 1.5)
+    }
+
+    func testSpeedOnePointTwoPersistsWithoutFloatDrift() {
+        let (settings, defaults, _) = makeSettings()
+        settings.speed = 1.2
+
+        XCTAssertEqual(settings.speed, 1.2)
+        XCTAssertEqual(defaults.object(forKey: "speed") as? Double, 1.2)
+
+        let reloaded = AppSettings(defaults: defaults, legacyStore: MemoryAPIKeyStore())
+        XCTAssertEqual(reloaded.speed, 1.2)
+        XCTAssertEqual(reloaded.snapshot().clampedSpeed, 1.2)
+
+        settings.speed = 12 * 0.1
+        XCTAssertEqual(settings.speed, 1.2)
+        XCTAssertEqual(defaults.object(forKey: "speed") as? Double, 1.2)
+    }
+
     func testAPIKeyPersistsWithUserSettings() {
         let (settings, defaults, _) = makeSettings()
         settings.apiKey = "sk-secret"
